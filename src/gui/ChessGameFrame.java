@@ -1,6 +1,7 @@
 package gui;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
@@ -24,18 +25,19 @@ import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
- * Phase 2, Parts 5 and 6: the main game window.
+ * The main game window: connects the GUI to the backend chess rules.
  *
- * Holds the existing ChessBoardGUI board panel and adds:
- * 
- *   Part 5, Endgame Notification: when a King is captured, a pop-up
- *       declares the winner and the game ends.
- *   Part 6, Feature 1, Menu Bar: New Game, Save Game, Load Game.
- *   Part 6, Feature 3, Game History: a HistoryPanel with the
- *       move list, captured pieces, and an Undo button.
- * 
+ * Holds the ChessBoardGUI board panel and adds:
+ * <ul>
+ *   <li>A status label that shows whose turn it is, CHECK, checkmate
+ *       (with the winner), or stalemate.</li>
+ *   <li>An end-of-game pop-up when a move ends the game by checkmate
+ *       or stalemate.</li>
+ *   <li>A menu bar: New Game, Save Game, Load Game.</li>
+ *   <li>A HistoryPanel with the move list, captured pieces, and Undo.</li>
+ * </ul>
  *
- * Run this class to play the full Phase 2 game.
+ * Run this class (or Main) to play the game.
  */
 public class ChessGameFrame extends JFrame {
 
@@ -142,44 +144,66 @@ public class ChessGameFrame extends JFrame {
     }
 
     /**
-     * Updates the label above the board to show whose turn it is.
+     * Updates the label above the board: whose turn it is, whether that
+     * player is in check, or how the game ended.
      */
     private void updateStatus() {
-        statusLabel.setText(MoveRecord.colorName(board.getCurrentTurn()) + " to move");
+        String text;
+        Color color = Color.BLACK;
+        if (board.isCheckmated()) {
+            text = "Checkmate! " + MoveRecord.colorName(board.getWinner()) + " wins";
+            color = new Color(170, 20, 20);
+        } else if (board.isStalemated()) {
+            text = "Stalemate - the game is a draw";
+            color = new Color(170, 20, 20);
+        } else if (board.isInCheck(board.getCurrentTurn())) {
+            text = MoveRecord.colorName(board.getCurrentTurn()) + " to move - CHECK!";
+            color = new Color(200, 40, 40);
+        } else {
+            text = MoveRecord.colorName(board.getCurrentTurn()) + " to move";
+        }
+        statusLabel.setText(text);
+        statusLabel.setForeground(color);
     }
 
     /**
-     * Called after every move: updates the history panel and checks for
-     * the end of the game.
+     * Called after every move: updates the history panel and status label,
+     * and announces the result if the move ended the game.
      *
      * @param move the move that was just made
      */
     private void onMove(MoveRecord move) {
         historyPanel.update(board.getHistory());
         updateStatus();
-        if (move.capturedKing()) {
-            // Let the board finish redrawing first, so the King is shown as gone
-            // behind the pop-up.
-            SwingUtilities.invokeLater(() -> declareWinner(move));
+        if (board.isGameOver()) {
+            // Let the board finish redrawing first, so the final position is
+            // shown behind the pop-up.
+            SwingUtilities.invokeLater(this::announceResult);
         }
     }
 
     /**
-     * Part 5: shows a pop-up naming the winner, then ends the game by
-     * closing the program.
-     *
-     * @param move the move that captured the King
+     * Shows a pop-up announcing the winner (checkmate) or a draw (stalemate).
+     * The window stays open: the board is locked, and the player can start a
+     * new game, undo the last move, or load a saved game.
      */
-    private void declareWinner(MoveRecord move) {
-        String winner = MoveRecord.colorName(move.getPieceColor());
-        String loser = MoveRecord.colorName(move.getCapturedColor());
-        JOptionPane.showMessageDialog(this,
-                winner + " captured the " + loser + " King!\n\n"
-                        + winner + " wins the game.",
-                "Game Over - " + winner + " Wins",
-                JOptionPane.INFORMATION_MESSAGE);
-        dispose();
-        System.exit(0);
+    private void announceResult() {
+        if (board.isCheckmated()) {
+            String winner = MoveRecord.colorName(board.getWinner());
+            String loser = MoveRecord.colorName(1 - board.getWinner());
+            JOptionPane.showMessageDialog(this,
+                    "Checkmate! The " + loser + " King cannot escape.\n\n"
+                            + winner + " wins the game.",
+                    "Game Over - " + winner + " Wins",
+                    JOptionPane.INFORMATION_MESSAGE);
+        } else if (board.isStalemated()) {
+            JOptionPane.showMessageDialog(this,
+                    "Stalemate! " + MoveRecord.colorName(board.getCurrentTurn())
+                            + " has no legal move but is not in check.\n\n"
+                            + "The game is a draw.",
+                    "Game Over - Draw",
+                    JOptionPane.INFORMATION_MESSAGE);
+        }
     }
 
     /**
@@ -252,8 +276,7 @@ public class ChessGameFrame extends JFrame {
             List<int[]> moves = readSaveFile(file);
             startGame(TrackedBoard.replay(moves));
             if (board.isGameOver()) {
-                showError("This saved game had already ended. Starting a new game instead.");
-                startGame(new TrackedBoard());
+                announceResult();
             }
         } catch (IOException ex) {
             showError("Could not read the file:\n" + ex.getMessage());
@@ -302,7 +325,7 @@ public class ChessGameFrame extends JFrame {
     }
 
     /**
-     * Opens the Phase 2 chess game window.
+     * Opens the chess game window.
      *
      * @param args command-line arguments (unused)
      */

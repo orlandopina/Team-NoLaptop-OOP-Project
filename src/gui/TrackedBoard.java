@@ -8,12 +8,12 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Phase 2 (Parts 5 and 6): a Board that remembers every move made on it.
+ * A Board that remembers every move made on it and knows when the game is over.
  *
  * ChessBoardGUI moves pieces by calling board.movePiece(...).
  * Because this class overrides that method, giving the GUI a TrackedBoard
- * lets us record moves, notice captures, and detect when a King is taken
- * without changing the existing Board or ChessBoardGUI classes.
+ * lets us record moves and, after each one, detect checkmate and stalemate
+ * using the rules in Board, without changing the Board or ChessBoardGUI classes.
  */
 public class TrackedBoard extends Board {
 
@@ -36,8 +36,14 @@ public class TrackedBoard extends Board {
     /** Object to notify after each move, or null. */
     private MoveListener listener;
 
-    /** Becomes true once a King has been captured; no moves are allowed after that. */
+    /** Becomes true at checkmate or stalemate; no moves are allowed after that. */
     private boolean gameOver;
+
+    /** Color of the winner after checkmate, or -1 if there is no winner (yet). */
+    private int winner = -1;
+
+    /** True if the game ended in a stalemate (a draw). */
+    private boolean stalemate;
 
     /**
      * Creates a board with all pieces in their starting positions.
@@ -77,7 +83,8 @@ public class TrackedBoard extends Board {
 
     /**
      * Moves a piece using the existing Board rules, then records the move.
-     * If the move captures a King, the game is marked as over.
+     * After the move, the player who now has the turn is tested for checkmate
+     * and stalemate; either one marks the game as over.
      *
      * @param startRank  the starting row
      * @param startFile  the starting column
@@ -103,8 +110,14 @@ public class TrackedBoard extends Board {
                 target == null ? null : target.getClass().getSimpleName());
         history.add(move);
 
-        if (target instanceof King) {
+        // The player to move next may now be checkmated or stalemated.
+        int next = getCurrentTurn();
+        if (isCheckmate(next)) {
             gameOver = true;
+            winner = 1 - next;
+        } else if (isStalemate(next)) {
+            gameOver = true;
+            stalemate = true;
         }
         if (listener != null) {
             listener.moveMade(move);
@@ -135,8 +148,23 @@ public class TrackedBoard extends Board {
         return moves;
     }
 
-    /** @return true once a King has been captured */
+    /** @return true once the game has ended by checkmate or stalemate */
     public boolean isGameOver() {
         return gameOver;
+    }
+
+    /** @return true if the game ended in checkmate */
+    public boolean isCheckmated() {
+        return gameOver && !stalemate;
+    }
+
+    /** @return true if the game ended in a stalemate (draw) */
+    public boolean isStalemated() {
+        return stalemate;
+    }
+
+    /** @return color of the winner (0 = White, 1 = Black), or -1 if none */
+    public int getWinner() {
+        return winner;
     }
 }

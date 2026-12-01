@@ -1,18 +1,16 @@
-import game.Game;
+import gui.ChessGameFrame;
 
 /**
- * Main class that starts the chess game.
+ * Main class that starts the chess game (GUI version).
  */
 public class Main {
 
     /**
-     * Starts the chess game.
+     * Starts the GUI chess game.
      *
-     * @param args Command-line arguments.
+     * @param args Command-line arguments (unused).
      */
     public static void main(String[] args) {
-        gui.ChessBoardGUI.main(args);
-        Game game = new Game();
-        game.start();
+        ChessGameFrame.main(args);
     }
 }
