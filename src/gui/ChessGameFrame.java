@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.BorderFactory;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -22,6 +23,7 @@ import javax.swing.JOptionPane;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
@@ -55,6 +57,9 @@ public class ChessGameFrame extends JFrame {
 
     /** Shows whose turn it is above the board. */
     private final JLabel statusLabel = new JLabel(" ", SwingConstants.CENTER);
+
+    /** The computer opponent (plays Black), or null for two human players. */
+    private ComputerPlayer computer;
 
     /** Shared file chooser so it remembers the last folder used. */
     private final JFileChooser fileChooser = new JFileChooser();
@@ -94,6 +99,10 @@ public class ChessGameFrame extends JFrame {
         gameMenu.add(menuItem("New Game", KeyEvent.VK_N, shortcut, this::newGame));
         gameMenu.add(menuItem("Save Game...", KeyEvent.VK_S, shortcut, this::saveGame));
         gameMenu.add(menuItem("Load Game...", KeyEvent.VK_O, shortcut, this::loadGame));
+        gameMenu.addSeparator();
+        JCheckBoxMenuItem vsComputer = new JCheckBoxMenuItem("Play vs Computer (Black)");
+        vsComputer.addActionListener(e -> setComputerEnabled(vsComputer.isSelected()));
+        gameMenu.add(vsComputer);
         gameMenu.addSeparator();
         gameMenu.add(menuItem("Exit", KeyEvent.VK_Q, shortcut, () -> System.exit(0)));
 
@@ -141,6 +150,7 @@ public class ChessGameFrame extends JFrame {
         updateStatus();
         revalidate();
         repaint();
+        scheduleComputerMove();
     }
 
     /**
@@ -180,6 +190,43 @@ public class ChessGameFrame extends JFrame {
             // shown behind the pop-up.
             SwingUtilities.invokeLater(this::announceResult);
         }
+        scheduleComputerMove();
+    }
+
+    /**
+     * Turns the computer opponent on or off. It plays Black.
+     *
+     * @param enabled true to play against the computer
+     */
+    private void setComputerEnabled(boolean enabled) {
+        computer = enabled ? new ComputerPlayer(1) : null;
+        scheduleComputerMove();
+    }
+
+    /**
+     * If it is the computer's turn and the game is not over, makes its move
+     * after a short pause so the human can see their own move first.
+     */
+    private void scheduleComputerMove() {
+        if (computer == null || board.isGameOver()
+                || board.getCurrentTurn() != computer.getColor()) {
+            return;
+        }
+        final TrackedBoard game = board;
+        Timer timer = new Timer(400, e -> {
+            // Ignore if the game was replaced or it is no longer the computer's turn.
+            if (game != board || computer == null || game.isGameOver()
+                    || game.getCurrentTurn() != computer.getColor()) {
+                return;
+            }
+            int[] m = computer.chooseMove(game);
+            if (m != null) {
+                game.movePiece(m[0], m[1], m[2], m[3]);
+                boardPanel.repaint();
+            }
+        });
+        timer.setRepeats(false);
+        timer.start();
     }
 
     /**
@@ -233,6 +280,10 @@ public class ChessGameFrame extends JFrame {
             return;
         }
         moves.remove(moves.size() - 1);
+        // Against the computer, also take back its reply so it is the human's turn.
+        if (computer != null && !moves.isEmpty() && moves.size() % 2 == computer.getColor()) {
+            moves.remove(moves.size() - 1);
+        }
         startGame(TrackedBoard.replay(moves));
     }
 
