@@ -146,6 +146,13 @@ public class Board {
 
     movingPiece.setPosition(targetRank, targetFile);
 
+    // Pawn promotion: a pawn that reaches the far row becomes a Queen.
+    if (movingPiece instanceof Pawn
+            && (targetRank == 0 || targetRank == BOARD_SIZE - 1)) {
+        grid[targetRank][targetFile] =
+                new Queen(movingPiece.getColor(), targetRank, targetFile);
+    }
+
     // Switch to the other player.
     currentTurn = 1 - currentTurn;
 
@@ -254,62 +261,63 @@ public class Board {
     return inCheck;
 }
 
-    public boolean isCheckmate(int color) {
-
-    /** A player must be in check to be checkmated. */
-    if (!isInCheck(color)) {
-        return false;
-    }
-
-    /** Search through all the player's pieces. */
-    for (int r = 0; r < BOARD_SIZE; r++) {
-        for (int c = 0; c < BOARD_SIZE; c++) {
-
-            Piece piece = grid[r][c];
-
-            if (piece == null || piece.getColor() != color) {
-                continue;
-            }
-
-            /** Check every possible destination. */
-            for (int tr = 0; tr < BOARD_SIZE; tr++) {
-                for (int tc = 0; tc < BOARD_SIZE; tc++) {
-
-                    if (r == tr && c == tc) {
-                        continue;
-                    }
-
-                    Piece target = grid[tr][tc];
-
-                    /** A king cannot be captured. */
-                    if (target instanceof King) {
-                        continue;
-                    }
-
-                    /** Cannot capture a friendly piece. */
-                    if (target != null &&
-                        target.getColor() == color) {
-                        continue;
-                    }
-
-                    /** Check if the piece can legally move. */
-                    if (piece.isValidMove(tr, tc, grid)) {
-
-                        /** If any move saves the king,
-                         * the player is not checkmated.
-                         */
-                        if (!wouldLeaveKingInCheck(r, c, tr, tc)) {
-                            return false;
+    /**
+     * Checks whether the given player has at least one legal move, meaning a
+     * move that follows the piece's rules and does not leave their own King
+     * in check.
+     *
+     * @param color the player's color (0 = White, 1 = Black)
+     * @return true if the player can make any legal move
+     */
+    public boolean hasLegalMove(int color) {
+        for (int r = 0; r < BOARD_SIZE; r++) {
+            for (int c = 0; c < BOARD_SIZE; c++) {
+                Piece piece = grid[r][c];
+                if (piece == null || piece.getColor() != color) {
+                    continue;
+                }
+                for (int tr = 0; tr < BOARD_SIZE; tr++) {
+                    for (int tc = 0; tc < BOARD_SIZE; tc++) {
+                        if (r == tr && c == tc) {
+                            continue;
+                        }
+                        Piece target = grid[tr][tc];
+                        // A King can never be captured, and you cannot
+                        // capture your own piece.
+                        if (target instanceof King
+                                || (target != null && target.getColor() == color)) {
+                            continue;
+                        }
+                        if (piece.isValidMove(tr, tc, grid)
+                                && !wouldLeaveKingInCheck(r, c, tr, tc)) {
+                            return true;
                         }
                     }
                 }
             }
         }
+        return false;
     }
 
-    /** No possible move can save the king. */
-    return true;
-}
+    /**
+     * Checkmate: the player is in check and has no legal move.
+     *
+     * @param color the player's color (0 = White, 1 = Black)
+     * @return true if the player has been checkmated
+     */
+    public boolean isCheckmate(int color) {
+        return isInCheck(color) && !hasLegalMove(color);
+    }
+
+    /**
+     * Stalemate: the player is not in check but has no legal move (a draw).
+     *
+     * @param color the player's color (0 = White, 1 = Black)
+     * @return true if the position is a stalemate for this player
+     */
+    public boolean isStalemate(int color) {
+        return !isInCheck(color) && !hasLegalMove(color);
+    }
 
 /** Checks whether the king and rook can castle.*/ 
 public boolean canCastle(int color, boolean kingSide) {

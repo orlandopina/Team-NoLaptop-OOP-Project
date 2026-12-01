@@ -335,6 +335,13 @@ private void handleSquareClick(int mouseX, int mouseY) {
                 g2.setColor(light ? LIGHT_SQUARE : DARK_SQUARE);
                 g2.fillRect(x, y, square, square);
 
+                /** Highlight a King that is in check in red. */
+                Piece here = board.getPiece(rank, file);
+                if (here instanceof King && board.isInCheck(here.getColor())) {
+                    g2.setColor(new Color(220, 40, 40, 170));
+                    g2.fillRect(x, y, square, square);
+                }
+
                 /** Highlight the selected piece */
                 if (rank == selectedRank && file == selectedFile) {
                 g2.setColor(new Color(255, 255, 0, 100));
@@ -419,9 +426,9 @@ private void handleSquareClick(int mouseX, int mouseY) {
      */
         
     /**
-     * Launches the complete Phase 2 chess game.
-     * Includes chessboard, movement, history, Undo,
-     * Save/Load, and endgame notification.
+     * Launches the complete chess game.
+     * Includes chessboard, movement, check/checkmate detection,
+     * history, Undo, and Save/Load.
      */
     public static void main(String[] args) {
         ChessGameFrame.main(args);
