@@ -1,6 +1,5 @@
 package gui;
 
-import Pieces.King;
 import Pieces.Piece;
 import board.Board;
 import java.util.ArrayList;
@@ -103,7 +102,7 @@ public class TrackedBoard extends Board {
                 target == null ? null : target.getClass().getSimpleName());
         history.add(move);
 
-        if (target instanceof King) {
+        if (isCheckmate(1 - moving.getColor())) {
             gameOver = true;
         }
         if (listener != null) {

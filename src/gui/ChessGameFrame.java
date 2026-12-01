@@ -145,8 +145,24 @@ public class ChessGameFrame extends JFrame {
      * Updates the label above the board to show whose turn it is.
      */
     private void updateStatus() {
-        statusLabel.setText(MoveRecord.colorName(board.getCurrentTurn()) + " to move");
+
+    int color = board.getCurrentTurn();
+    String player = MoveRecord.colorName(color);
+
+    if (board.isCheckmate(color)) {
+
+        String winner = MoveRecord.colorName(1 - color);
+        statusLabel.setText("Checkmate! " + winner + " wins!");
+
+    } else if (board.isInCheck(color)) {
+
+        statusLabel.setText(player + " to move - CHECK!");
+
+    } else {
+
+        statusLabel.setText(player + " to move");
     }
+}
 
     /**
      * Called after every move: updates the history panel and checks for
@@ -155,14 +171,31 @@ public class ChessGameFrame extends JFrame {
      * @param move the move that was just made
      */
     private void onMove(MoveRecord move) {
-        historyPanel.update(board.getHistory());
-        updateStatus();
-        if (move.capturedKing()) {
-            // Let the board finish redrawing first, so the King is shown as gone
-            // behind the pop-up.
-            SwingUtilities.invokeLater(() -> declareWinner(move));
-        }
+
+    historyPanel.update(board.getHistory());
+    updateStatus();
+
+    int opponentColor = 1 - move.getPieceColor();
+    String opponent = MoveRecord.colorName(opponentColor);
+
+    // Check for checkmate.
+    if (board.isCheckmate(opponentColor)) {
+
+        SwingUtilities.invokeLater(() -> declareWinner(move));
+
+    } else if (board.isInCheck(opponentColor)) {
+
+        // Display a check warning.
+        SwingUtilities.invokeLater(() ->
+            JOptionPane.showMessageDialog(
+                this,
+                opponent + " king is in check!",
+                "Check!",
+                JOptionPane.WARNING_MESSAGE
+            )
+        );
     }
+}
 
     /**
      * Part 5: shows a pop-up naming the winner, then ends the game by
@@ -171,16 +204,16 @@ public class ChessGameFrame extends JFrame {
      * @param move the move that captured the King
      */
     private void declareWinner(MoveRecord move) {
-        String winner = MoveRecord.colorName(move.getPieceColor());
-        String loser = MoveRecord.colorName(move.getCapturedColor());
-        JOptionPane.showMessageDialog(this,
-                winner + " captured the " + loser + " King!\n\n"
-                        + winner + " wins the game.",
-                "Game Over - " + winner + " Wins",
-                JOptionPane.INFORMATION_MESSAGE);
-        dispose();
-        System.exit(0);
-    }
+
+    String winner = MoveRecord.colorName(move.getPieceColor());
+
+    JOptionPane.showMessageDialog(
+        this,
+        winner + " wins by checkmate!",
+        "Checkmate!",
+        JOptionPane.INFORMATION_MESSAGE
+    );
+}
 
     /**
      * Feature 1: starts a new game, putting every piece back in its
