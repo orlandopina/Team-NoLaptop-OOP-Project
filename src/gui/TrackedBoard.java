@@ -1,6 +1,5 @@
 package gui;
 
-import Pieces.King;
 import Pieces.Piece;
 import board.Board;
 import java.util.ArrayList;
