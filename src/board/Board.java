@@ -101,6 +101,17 @@ public class Board {
         return false;
     }
 
+     // Verify normal piece movement.
+    if (!movingPiece.isValidMove(targetRank, targetFile, grid)) {
+        return false;
+    }
+
+    // Prevent moves that leave the player's own king in check.
+    if (wouldLeaveKingInCheck(startRank, startFile,
+                              targetRank, targetFile)) {
+        return false;
+    }
+
     // Move the piece to the new square
     grid[targetRank][targetFile] = movingPiece;
     grid[startRank][startFile] = null;
@@ -138,32 +149,6 @@ public class Board {
     private boolean isOutOfBounds(int row, int col) {
         return row < 0 || row >= BOARD_SIZE
                 || col < 0 || col >= BOARD_SIZE;
-    }
-
-    /**
-     * Displays the current chessboard in the console.
-     */
-    public void printBoard() {
-
-        System.out.println("   A  B  C  D  E  F  G  H");
-
-        for (int r = 0; r < BOARD_SIZE; r++) {
-
-            System.out.print(" " + (8 - r) + " ");
-
-            for (int c = 0; c < BOARD_SIZE; c++) {
-
-                Piece piece = grid[r][c];
-
-                if (piece == null) {
-                    System.out.print("## ");
-                } else {
-                    System.out.print(piece + " ");
-                }
-            }
-
-            System.out.println();
-        }
     }
 
     public boolean isSquareAttacked(int rank, int file, int attackerColor) {
@@ -292,4 +277,111 @@ public class Board {
     /** No possible move can save the king. */
     return true;
 }
+
+/** Checks whether the king and rook can castle.*/ 
+public boolean canCastle(int color, boolean kingSide) {
+
+    int row = color == 0 ? 7 : 0;
+    int rookFile = kingSide ? 7 : 0;
+
+    Piece king = grid[row][4];
+    Piece rook = grid[row][rookFile];
+
+    /** Verify that the king and rook exist. */
+    if (!(king instanceof King) || !(rook instanceof Rook)) {
+        return false;
+    }
+
+    /** Verify that both pieces have the same color. */
+    if (king.getColor() != color || rook.getColor() != color) {
+        return false;
+    }
+
+    /** Neither piece can have moved before. */
+    if (king.hasMoved() || rook.hasMoved()) {
+        return false;
+    }
+
+    /** Cannot castle while in check. */
+    if (isInCheck(color)) {
+        return false;
+    }
+
+    int direction = kingSide ? 1 : -1;
+
+    /** Check for pieces between the king and rook. */
+    for (int c = 4 + direction; c != rookFile; c += direction) {
+        if (grid[row][c] != null) {
+            return false;
+        }
+    }
+
+    /** King cannot pass through check. */
+    if (wouldLeaveKingInCheck(row, 4, row, 4 + direction)) {
+        return false;
+    }
+
+    /** King cannot move into check. */
+    if (wouldLeaveKingInCheck(row, 4, row, 4 + 2 * direction)) {
+        return false;
+    }
+
+    return true;
+}
+
+/** Moves the king and rook during castling. */
+private boolean performCastle(int color, boolean kingSide) {
+
+    if (!canCastle(color, kingSide)) {
+        return false;
+    }
+
+    int row = color == 0 ? 7 : 0;
+
+    int rookStart = kingSide ? 7 : 0;
+    int kingTarget = kingSide ? 6 : 2;
+    int rookTarget = kingSide ? 5 : 3;
+
+    Piece king = grid[row][4];
+    Piece rook = grid[row][rookStart];
+
+    /** Clear the original positions. */
+    grid[row][4] = null;
+    grid[row][rookStart] = null;
+
+    /** Move the king and rook. */
+    grid[row][kingTarget] = king;
+    grid[row][rookTarget] = rook;
+
+    /** Update the piece positions. */
+    king.setPosition(row, kingTarget);
+    rook.setPosition(row, rookTarget);
+
+    return true;
+}
+    /**
+     * Displays the current chessboard in the console.
+     */
+    public void printBoard() {
+
+        System.out.println("   A  B  C  D  E  F  G  H");
+
+        for (int r = 0; r < BOARD_SIZE; r++) {
+
+            System.out.print(" " + (8 - r) + " ");
+
+            for (int c = 0; c < BOARD_SIZE; c++) {
+
+                Piece piece = grid[r][c];
+
+                if (piece == null) {
+                    System.out.print("## ");
+                } else {
+                    System.out.print(piece + " ");
+                }
+            }
+
+            System.out.println();
+        }
+    }
 }

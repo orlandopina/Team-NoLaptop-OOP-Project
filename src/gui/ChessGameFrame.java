@@ -1,6 +1,7 @@
 package gui;
 
 import java.awt.BorderLayout;
+import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.io.File;
@@ -9,13 +10,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.BorderFactory;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
@@ -47,6 +51,9 @@ public class ChessGameFrame extends JFrame {
     /** Side panel with move history, captured pieces, and Undo. */
     private final HistoryPanel historyPanel;
 
+    /** Shows whose turn it is above the board. */
+    private final JLabel statusLabel = new JLabel(" ", SwingConstants.CENTER);
+
     /** Shared file chooser so it remembers the last folder used. */
     private final JFileChooser fileChooser = new JFileChooser();
 
@@ -62,6 +69,9 @@ public class ChessGameFrame extends JFrame {
 
         historyPanel = new HistoryPanel(this::undo);
         add(historyPanel, BorderLayout.EAST);
+        statusLabel.setFont(statusLabel.getFont().deriveFont(Font.BOLD, 16f));
+        statusLabel.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+        add(statusLabel, BorderLayout.NORTH);
         setJMenuBar(createMenuBar());
 
         startGame(new TrackedBoard());
@@ -126,8 +136,16 @@ public class ChessGameFrame extends JFrame {
         boardPanel = new ChessBoardGUI(board);
         add(boardPanel, BorderLayout.CENTER);
         historyPanel.update(board.getHistory());
+        updateStatus();
         revalidate();
         repaint();
+    }
+
+    /**
+     * Updates the label above the board to show whose turn it is.
+     */
+    private void updateStatus() {
+        statusLabel.setText(MoveRecord.colorName(board.getCurrentTurn()) + " to move");
     }
 
     /**
@@ -138,6 +156,7 @@ public class ChessGameFrame extends JFrame {
      */
     private void onMove(MoveRecord move) {
         historyPanel.update(board.getHistory());
+        updateStatus();
         if (move.capturedKing()) {
             // Let the board finish redrawing first, so the King is shown as gone
             // behind the pop-up.
