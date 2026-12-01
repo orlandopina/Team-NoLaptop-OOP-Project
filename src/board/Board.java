@@ -18,6 +18,9 @@ public class Board {
      */
     private final Piece[][] grid;
 
+    // White starts first (0 = White, 1 = Black).
+    private int currentTurn = 0;
+
     /**
      * Creates a chessboard and places the pieces in their starting positions.
      */
@@ -88,6 +91,11 @@ public class Board {
         return false;
     }
 
+    // Prevent moving the opponent's pieces.
+    if (movingPiece.getColor() != currentTurn) {
+    return false;
+    }
+
     // Prevent moving to the same square
     if (startRank == targetRank && startFile == targetFile) {
         return false;
@@ -101,18 +109,54 @@ public class Board {
         return false;
     }
 
+    // Detect an attempted castling move.
+    if (movingPiece instanceof King &&
+    startRank == targetRank &&
+    Math.abs(targetFile - startFile) == 2) {
+
+    int homeRow = movingPiece.getColor() == 0 ? 7 : 0;
+
+    if (startRank != homeRow || startFile != 4) {
+        return false;
+    }
+
+    boolean kingSide = targetFile > startFile;
+
+    return performCastle(movingPiece.getColor(), kingSide);
+}
+
+    // Prevent capturing the opposing king.
+    if (targetPiece instanceof King) {
+    return false;
+}
+     // Verify normal piece movement.
+    if (!movingPiece.isValidMove(targetRank, targetFile, grid)) {
+        return false;
+    }
+
+    // Prevent moves that leave the player's own king in check.
+    if (wouldLeaveKingInCheck(startRank, startFile,
+                              targetRank, targetFile)) {
+        return false;
+    }
+
     // Move the piece to the new square
     grid[targetRank][targetFile] = movingPiece;
     grid[startRank][startFile] = null;
 
-    // Update the piece's position
     movingPiece.setPosition(targetRank, targetFile);
+
+    // Switch to the other player.
+    currentTurn = 1 - currentTurn;
 
     return true;
 }
 
 
-
+    // Returns the current player's turn.
+    public int getCurrentTurn() {
+    return currentTurn;
+}
     /**
      * Returns the chess piece at a given position.
      *
@@ -140,6 +184,216 @@ public class Board {
                 || col < 0 || col >= BOARD_SIZE;
     }
 
+    public boolean isSquareAttacked(int rank, int file, int attackerColor) {
+
+    for (int r = 0; r < BOARD_SIZE; r++) {
+        for (int c = 0; c < BOARD_SIZE; c++) {
+
+            Piece piece = grid[r][c];
+
+            if (piece == null || piece.getColor() != attackerColor) {
+                continue;
+            }
+
+            /** Pawns attack diagonally, even if the square is empty.*/ 
+            if (piece instanceof Pawn) {
+
+                int direction = attackerColor == 1 ? 1 : -1;
+
+                if (rank - r == direction &&
+                    Math.abs(file - c) == 1) {
+                    return true;
+                }
+
+            } else if (piece.isValidMove(rank, file, grid)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+    public boolean isInCheck(int color) {
+
+    int opponentColor = 1 - color;
+
+    for (int r = 0; r < BOARD_SIZE; r++) {
+        for (int c = 0; c < BOARD_SIZE; c++) {
+
+            Piece piece = grid[r][c];
+
+            if (piece instanceof King &&
+                piece.getColor() == color) {
+
+                return isSquareAttacked(r, c, opponentColor);
+            }
+        }
+    }
+
+    return false;
+}
+
+    public boolean wouldLeaveKingInCheck(int startRank, int startFile,
+                                     int targetRank, int targetFile) {
+
+    Piece movingPiece = grid[startRank][startFile];
+    Piece capturedPiece = grid[targetRank][targetFile];
+
+    /** Temporarily move the piece. */
+    grid[targetRank][targetFile] = movingPiece;
+    grid[startRank][startFile] = null;
+
+    /** Check if the player's king is in danger. */
+    boolean inCheck = isInCheck(movingPiece.getColor());
+
+    /** Restore the original board. */
+    grid[startRank][startFile] = movingPiece;
+    grid[targetRank][targetFile] = capturedPiece;
+
+    return inCheck;
+}
+
+    public boolean isCheckmate(int color) {
+
+    /** A player must be in check to be checkmated. */
+    if (!isInCheck(color)) {
+        return false;
+    }
+
+    /** Search through all the player's pieces. */
+    for (int r = 0; r < BOARD_SIZE; r++) {
+        for (int c = 0; c < BOARD_SIZE; c++) {
+
+            Piece piece = grid[r][c];
+
+            if (piece == null || piece.getColor() != color) {
+                continue;
+            }
+
+            /** Check every possible destination. */
+            for (int tr = 0; tr < BOARD_SIZE; tr++) {
+                for (int tc = 0; tc < BOARD_SIZE; tc++) {
+
+                    if (r == tr && c == tc) {
+                        continue;
+                    }
+
+                    Piece target = grid[tr][tc];
+
+                    /** A king cannot be captured. */
+                    if (target instanceof King) {
+                        continue;
+                    }
+
+                    /** Cannot capture a friendly piece. */
+                    if (target != null &&
+                        target.getColor() == color) {
+                        continue;
+                    }
+
+                    /** Check if the piece can legally move. */
+                    if (piece.isValidMove(tr, tc, grid)) {
+
+                        /** If any move saves the king,
+                         * the player is not checkmated.
+                         */
+                        if (!wouldLeaveKingInCheck(r, c, tr, tc)) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** No possible move can save the king. */
+    return true;
+}
+
+/** Checks whether the king and rook can castle.*/ 
+public boolean canCastle(int color, boolean kingSide) {
+
+    int row = color == 0 ? 7 : 0;
+    int rookFile = kingSide ? 7 : 0;
+
+    Piece king = grid[row][4];
+    Piece rook = grid[row][rookFile];
+
+    /** Verify that the king and rook exist. */
+    if (!(king instanceof King) || !(rook instanceof Rook)) {
+        return false;
+    }
+
+    /** Verify that both pieces have the same color. */
+    if (king.getColor() != color || rook.getColor() != color) {
+        return false;
+    }
+
+    /** Neither piece can have moved before. */
+    if (king.hasMoved() || rook.hasMoved()) {
+        return false;
+    }
+
+    /** Cannot castle while in check. */
+    if (isInCheck(color)) {
+        return false;
+    }
+
+    int direction = kingSide ? 1 : -1;
+
+    /** Check for pieces between the king and rook. */
+    for (int c = 4 + direction; c != rookFile; c += direction) {
+        if (grid[row][c] != null) {
+            return false;
+        }
+    }
+
+    /** King cannot pass through check. */
+    if (wouldLeaveKingInCheck(row, 4, row, 4 + direction)) {
+        return false;
+    }
+
+    /** King cannot move into check. */
+    if (wouldLeaveKingInCheck(row, 4, row, 4 + 2 * direction)) {
+        return false;
+    }
+
+    return true;
+}
+
+/** Moves the king and rook during castling. */
+private boolean performCastle(int color, boolean kingSide) {
+
+    if (!canCastle(color, kingSide)) {
+        return false;
+    }
+
+    int row = color == 0 ? 7 : 0;
+
+    int rookStart = kingSide ? 7 : 0;
+    int kingTarget = kingSide ? 6 : 2;
+    int rookTarget = kingSide ? 5 : 3;
+
+    Piece king = grid[row][4];
+    Piece rook = grid[row][rookStart];
+
+    /** Clear the original positions. */
+    grid[row][4] = null;
+    grid[row][rookStart] = null;
+
+    /** Move the king and rook. */
+    grid[row][kingTarget] = king;
+    grid[row][rookTarget] = rook;
+
+    king.setPosition(row, kingTarget);
+    rook.setPosition(row, rookTarget);
+
+    /** Castling counts as one turn. */
+    currentTurn = 1 - currentTurn;
+
+    return true;
+}
     /**
      * Displays the current chessboard in the console.
      */

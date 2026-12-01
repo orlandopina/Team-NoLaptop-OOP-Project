@@ -1,6 +1,7 @@
 package gui;
 
 import java.awt.BorderLayout;
+import java.awt.Font;
 import java.awt.Toolkit;
 import java.awt.event.KeyEvent;
 import java.io.File;
@@ -9,13 +10,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.BorderFactory;
 import javax.swing.JFileChooser;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.KeyStroke;
+import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
@@ -47,6 +51,9 @@ public class ChessGameFrame extends JFrame {
     /** Side panel with move history, captured pieces, and Undo. */
     private final HistoryPanel historyPanel;
 
+    /** Shows whose turn it is above the board. */
+    private final JLabel statusLabel = new JLabel(" ", SwingConstants.CENTER);
+
     /** Shared file chooser so it remembers the last folder used. */
     private final JFileChooser fileChooser = new JFileChooser();
 
@@ -62,6 +69,9 @@ public class ChessGameFrame extends JFrame {
 
         historyPanel = new HistoryPanel(this::undo);
         add(historyPanel, BorderLayout.EAST);
+        statusLabel.setFont(statusLabel.getFont().deriveFont(Font.BOLD, 16f));
+        statusLabel.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
+        add(statusLabel, BorderLayout.NORTH);
         setJMenuBar(createMenuBar());
 
         startGame(new TrackedBoard());
@@ -126,9 +136,33 @@ public class ChessGameFrame extends JFrame {
         boardPanel = new ChessBoardGUI(board);
         add(boardPanel, BorderLayout.CENTER);
         historyPanel.update(board.getHistory());
+        updateStatus();
         revalidate();
         repaint();
     }
+
+    /**
+     * Updates the label above the board to show whose turn it is.
+     */
+    private void updateStatus() {
+
+    int color = board.getCurrentTurn();
+    String player = MoveRecord.colorName(color);
+
+    if (board.isCheckmate(color)) {
+
+        String winner = MoveRecord.colorName(1 - color);
+        statusLabel.setText("Checkmate! " + winner + " wins!");
+
+    } else if (board.isInCheck(color)) {
+
+        statusLabel.setText(player + " to move - CHECK!");
+
+    } else {
+
+        statusLabel.setText(player + " to move");
+    }
+}
 
     /**
      * Called after every move: updates the history panel and checks for
@@ -137,13 +171,31 @@ public class ChessGameFrame extends JFrame {
      * @param move the move that was just made
      */
     private void onMove(MoveRecord move) {
-        historyPanel.update(board.getHistory());
-        if (move.capturedKing()) {
-            // Let the board finish redrawing first, so the King is shown as gone
-            // behind the pop-up.
-            SwingUtilities.invokeLater(() -> declareWinner(move));
-        }
+
+    historyPanel.update(board.getHistory());
+    updateStatus();
+
+    int opponentColor = 1 - move.getPieceColor();
+    String opponent = MoveRecord.colorName(opponentColor);
+
+    // Check for checkmate.
+    if (board.isCheckmate(opponentColor)) {
+
+        SwingUtilities.invokeLater(() -> declareWinner(move));
+
+    } else if (board.isInCheck(opponentColor)) {
+
+        // Display a check warning.
+        SwingUtilities.invokeLater(() ->
+            JOptionPane.showMessageDialog(
+                this,
+                opponent + " king is in check!",
+                "Check!",
+                JOptionPane.WARNING_MESSAGE
+            )
+        );
     }
+}
 
     /**
      * Part 5: shows a pop-up naming the winner, then ends the game by
@@ -152,16 +204,16 @@ public class ChessGameFrame extends JFrame {
      * @param move the move that captured the King
      */
     private void declareWinner(MoveRecord move) {
-        String winner = MoveRecord.colorName(move.getPieceColor());
-        String loser = MoveRecord.colorName(move.getCapturedColor());
-        JOptionPane.showMessageDialog(this,
-                winner + " captured the " + loser + " King!\n\n"
-                        + winner + " wins the game.",
-                "Game Over - " + winner + " Wins",
-                JOptionPane.INFORMATION_MESSAGE);
-        dispose();
-        System.exit(0);
-    }
+
+    String winner = MoveRecord.colorName(move.getPieceColor());
+
+    JOptionPane.showMessageDialog(
+        this,
+        winner + " wins by checkmate!",
+        "Checkmate!",
+        JOptionPane.INFORMATION_MESSAGE
+    );
+}
 
     /**
      * Feature 1: starts a new game, putting every piece back in its
