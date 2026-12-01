@@ -18,6 +18,9 @@ public class Board {
      */
     private final Piece[][] grid;
 
+    /** Color whose turn it is: 0 = White, 1 = Black. White moves first. */
+    private int currentTurn = 0;
+
     /**
      * Creates a chessboard and places the pieces in their starting positions.
      */
@@ -63,7 +66,11 @@ public class Board {
     }
 
     /**
-     * Attempts to move a piece to a new position.
+     * Attempts to move a piece to a new position. The move is made only if
+     * it is legal: it moves a piece of the player whose turn it is, follows
+     * the piece's movement rules, and does not leave the mover's own King in
+     * check. After a successful move the turn passes to the other player.
+     * An illegal move leaves the board and the turn unchanged.
      *
      * @param startRank The starting row.
      * @param startFile The starting column.
@@ -71,47 +78,129 @@ public class Board {
      * @param targetFile The destination column.
      * @return true if the move succeeds, false otherwise.
      */
-    
     public boolean movePiece(int startRank, int startFile, int targetRank, int targetFile) {
+        Piece movingPiece = getPiece(startRank, startFile);
 
-    // Check that both positions are inside the board
-    if (isOutOfBounds(startRank, startFile) ||
-        isOutOfBounds(targetRank, targetFile)) {
-        return false;
+        // Only the player whose turn it is may move
+        if (movingPiece == null || movingPiece.getColor() != currentTurn) {
+            return false;
+        }
+
+        if (!isLegalMove(startRank, startFile, targetRank, targetFile)) {
+            return false;
+        }
+
+        // Move the piece to the new square
+        grid[targetRank][targetFile] = movingPiece;
+        grid[startRank][startFile] = null;
+
+        // Update the piece's position
+        movingPiece.setPosition(targetRank, targetFile);
+
+        // Pass the turn to the other player
+        currentTurn = 1 - currentTurn;
+
+        return true;
     }
 
-    // Get the piece being moved
-    Piece movingPiece = grid[startRank][startFile];
-
-    // Cannot move an empty square
-    if (movingPiece == null) {
-        return false;
+    /**
+     * Returns the color of the player whose turn it is.
+     *
+     * @return 0 if it is White's turn, 1 if it is Black's turn.
+     */
+    public int getCurrentTurn() {
+        return currentTurn;
     }
 
-    // Prevent moving to the same square
-    if (startRank == targetRank && startFile == targetFile) {
-        return false;
+    /**
+     * Checks whether a move is legal without making it.
+     * A legal move stays on the board, starts on a piece, follows that
+     * piece's movement rules, does not land on a piece of the same color,
+     * and does not leave the mover's own King in check.
+     *
+     * @param startRank The starting row.
+     * @param startFile The starting column.
+     * @param targetRank The destination row.
+     * @param targetFile The destination column.
+     * @return true if the move is legal.
+     */
+    public boolean isLegalMove(int startRank, int startFile, int targetRank, int targetFile) {
+        // Check that both positions are inside the board
+        if (isOutOfBounds(startRank, startFile)
+                || isOutOfBounds(targetRank, targetFile)) {
+            return false;
+        }
+
+        Piece movingPiece = grid[startRank][startFile];
+
+        // Cannot move an empty square
+        if (movingPiece == null) {
+            return false;
+        }
+
+        // Prevent moving to the same square
+        if (startRank == targetRank && startFile == targetFile) {
+            return false;
+        }
+
+        // Prevent moving onto another piece of the same color
+        Piece targetPiece = grid[targetRank][targetFile];
+        if (targetPiece != null
+                && targetPiece.getColor() == movingPiece.getColor()) {
+            return false;
+        }
+
+        // The move must follow the piece's own movement rules
+        if (!movingPiece.isValidMove(targetRank, targetFile, grid)) {
+            return false;
+        }
+
+        // The move must not leave the mover's own King in check.
+        // Try the move on the grid, test for check, then put everything back.
+        grid[targetRank][targetFile] = movingPiece;
+        grid[startRank][startFile] = null;
+        boolean leavesKingInCheck = isInCheck(movingPiece.getColor());
+        grid[startRank][startFile] = movingPiece;
+        grid[targetRank][targetFile] = targetPiece;
+
+        return !leavesKingInCheck;
     }
 
-    // Prevent moving onto another piece of the same color
-    Piece targetPiece = grid[targetRank][targetFile];
+    /**
+     * Checks whether the King of the given color is under attack.
+     *
+     * @param color The King's color (0 = White, 1 = Black).
+     * @return true if any opposing piece could capture that King.
+     */
+    public boolean isInCheck(int color) {
+        // Find the King by scanning the grid, so this also works while
+        // isLegalMove is trying a King move on the grid.
+        int kingRank = -1;
+        int kingFile = -1;
+        for (int r = 0; r < BOARD_SIZE; r++) {
+            for (int c = 0; c < BOARD_SIZE; c++) {
+                Piece p = grid[r][c];
+                if (p instanceof King && p.getColor() == color) {
+                    kingRank = r;
+                    kingFile = c;
+                }
+            }
+        }
+        if (kingRank == -1) {
+            return false;
+        }
 
-    if (targetPiece != null &&
-        targetPiece.getColor() == movingPiece.getColor()) {
+        for (int r = 0; r < BOARD_SIZE; r++) {
+            for (int c = 0; c < BOARD_SIZE; c++) {
+                Piece attacker = grid[r][c];
+                if (attacker != null && attacker.getColor() != color
+                        && attacker.isValidMove(kingRank, kingFile, grid)) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
-
-    // Move the piece to the new square
-    grid[targetRank][targetFile] = movingPiece;
-    grid[startRank][startFile] = null;
-
-    // Update the piece's position
-    movingPiece.setPosition(targetRank, targetFile);
-
-    return true;
-}
-
-
 
     /**
      * Returns the chess piece at a given position.

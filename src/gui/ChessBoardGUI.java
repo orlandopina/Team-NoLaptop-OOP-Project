@@ -86,7 +86,8 @@ public class ChessBoardGUI extends JPanel {
             int file = square[1];
 
             /** Start dragging only when clicking a piece */
-            if (board.getPiece(rank, file) != null) {
+            Piece pressed = board.getPiece(rank, file);
+            if (pressed != null && pressed.getColor() == board.getCurrentTurn()) {
                 dragStartRank = rank;
                 dragStartFile = file;
                 dragX = e.getX();
@@ -229,7 +230,8 @@ private void handleSquareClick(int mouseX, int mouseY) {
 
         Piece piece = board.getPiece(rank, file);
 
-        if (piece != null) {
+        // Only the player whose turn it is can select a piece
+        if (piece != null && piece.getColor() == board.getCurrentTurn()) {
             selectedRank = rank;
             selectedFile = file;
             repaint();
@@ -241,6 +243,15 @@ private void handleSquareClick(int mouseX, int mouseY) {
         if (selectedRank == rank && selectedFile == file) {
             selectedRank = -1;
             selectedFile = -1;
+            repaint();
+            return;
+        }
+
+        // Clicking another of your own pieces selects it instead
+        Piece clicked = board.getPiece(rank, file);
+        if (clicked != null && clicked.getColor() == board.getCurrentTurn()) {
+            selectedRank = rank;
+            selectedFile = file;
             repaint();
             return;
         }

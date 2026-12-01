@@ -105,7 +105,8 @@ public class Game {
 
             if (moved) {
                 System.out.println("Move successful.");
-                currentTurn = 1 - currentTurn;
+                // The board passes the turn after a successful move
+                currentTurn = board.getCurrentTurn();
             } else {
                 System.out.println("Invalid move. Try again.");
             }
