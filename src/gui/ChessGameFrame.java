@@ -175,7 +175,7 @@ public class ChessGameFrame extends JFrame {
         statusLabel.setText(text);
         statusLabel.setForeground(color);
     }
-}
+
 
     /**
      * Called after every move: updates the history panel and status label,
@@ -193,7 +193,7 @@ public class ChessGameFrame extends JFrame {
         }
         scheduleComputerMove();
     }
-}
+
 
     /**
      * Turns the computer opponent on or off. It plays Black.
